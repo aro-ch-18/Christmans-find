@@ -9,6 +9,8 @@
   ];
   const MAX_NAME = 40;
   const MAX_DESKS = 100;
+  const MAX_MSG = 300;
+  const MAX_SCREENS = 4;
   const enc = new TextEncoder();
   const dec = new TextDecoder();
 
@@ -30,23 +32,31 @@
     return String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, MAX_NAME);
   }
 
+  function cleanMsg(s) {
+    // Plain text only. Line breaks are kept; other control characters are removed.
+    return String(s || '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, MAX_MSG);
+  }
+
+  // Number of side-by-side displays a laptop flies across (1 to MAX_SCREENS).
+  const cleanScreens = (n) => Math.max(1, Math.min(MAX_SCREENS, Math.floor(+n) || 1));
+
   // Validate a decrypted message. Returns a clean copy, or null to drop it.
   function validate(m) {
     if (!m || typeof m !== 'object' || typeof m.id !== 'string' || m.id.length > 40) return null;
     if (m.t === 'hello') {
       const name = cleanName(m.name);
       if (!name || typeof m.desk !== 'string' || m.desk.length > 40) return null;
-      return { t: 'hello', id: m.id, desk: m.desk, name, kind: m.kind === 'app' ? 'app' : 'tab' };
+      return { t: 'hello', id: m.id, desk: m.desk, name, kind: m.kind === 'app' ? 'app' : 'tab', screens: cleanScreens(m.screens) };
     }
     if (m.t === 'run') {
       if (!Array.isArray(m.order) || m.order.length < 1 || m.order.length > MAX_DESKS) return null;
       if (!Number.isFinite(m.start) || !Number.isFinite(m.slot)) return null;
       if (m.slot < 3000 || m.slot > 30000) return null;
-      const order = m.order.map((o) => ({ desk: String(o && o.desk).slice(0, 40), name: cleanName(o && o.name) }));
-      const end = m.start + order.length * m.slot;
+      const order = m.order.map((o) => ({ desk: String(o && o.desk).slice(0, 40), name: cleanName(o && o.name), screens: cleanScreens(o && o.screens) }));
+      const end = m.start + order.reduce((n, o) => n + o.screens, 0) * m.slot;
       // Ignore old/replayed runs and runs scheduled too far ahead.
       if (end < Date.now() || m.start > Date.now() + 10 * 60 * 1000) return null;
-      return { t: 'run', id: m.id, start: m.start, slot: m.slot, order };
+      return { t: 'run', id: m.id, start: m.start, slot: m.slot, order, msg: cleanMsg(m.msg) };
     }
     return null;
   }
@@ -98,5 +108,5 @@
     return b64u.enc(crypto.getRandomValues(new Uint8Array(9)));
   }
 
-  window.NorthPoleNet = { connect, newRoomKey, isRoomKey, cleanName, msgId };
+  window.NorthPoleNet = { connect, newRoomKey, isRoomKey, cleanName, cleanMsg, msgId, MAX_MSG };
 })();

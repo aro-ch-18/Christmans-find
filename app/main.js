@@ -23,7 +23,7 @@ app.commandLine.appendSwitch('disable-features', 'MacWebContentsOcclusion');
 
 let cfg = null;
 let tray = null;
-let overlay = null;
+let overlays = []; // one transparent window per display, left to right
 let santaWin = null;
 
 function readConfig() {
@@ -58,10 +58,23 @@ function lockDown(win) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 }
 
-function createOverlay() {
-  const { bounds } = screen.getPrimaryDisplay();
-  overlay = new BrowserWindow({
-    ...bounds,
+// Displays Santa flies across, sorted left to right. Displays stacked above or below
+// another one are skipped: Santa only flies across displays that sit side by side.
+// The main display always takes part.
+function flightDisplays() {
+  const primary = screen.getPrimaryDisplay();
+  const picked = [primary];
+  const overlapsX = (a, b) => a.bounds.x < b.bounds.x + b.bounds.width && b.bounds.x < a.bounds.x + a.bounds.width;
+  for (const d of screen.getAllDisplays()) {
+    if (picked.length >= 4) break;
+    if (!picked.some((p) => p.id === d.id || overlapsX(p, d))) picked.push(d);
+  }
+  return picked.sort((a, b) => a.bounds.x - b.bounds.x);
+}
+
+function createOverlay(display, i, n) {
+  const win = new BrowserWindow({
+    ...display.bounds,
     transparent: true,
     frame: false,
     hasShadow: false,
@@ -69,19 +82,43 @@ function createOverlay() {
     resizable: false,
     movable: false,
     focusable: false,
+    acceptFirstMouse: true, // a gift can be clicked without first focusing the app (macOS)
     skipTaskbar: true,
     show: false,
     alwaysOnTop: true,
     type: process.platform === 'darwin' ? 'panel' : undefined,
     webPreferences: SECURE_PREFS,
   });
-  overlay.setAlwaysOnTop(true, 'screen-saver');
-  overlay.setIgnoreMouseEvents(true);
-  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-  makeStationary(overlay); // stays put when the user swipes between desktops
-  lockDown(overlay);
-  overlay.loadFile(path.join(__dirname, 'renderer', 'overlay.html'));
-  screen.on('display-metrics-changed', () => overlay && overlay.setBounds(screen.getPrimaryDisplay().bounds));
+  win.displayId = display.id;
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setIgnoreMouseEvents(true, { forward: true }); // clicks pass through; moves reach the page
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  makeStationary(win); // stays put when the user swipes between desktops
+  lockDown(win);
+  win.loadFile(path.join(__dirname, 'renderer', 'overlay.html'), { query: { screen: String(i), screens: String(n) } });
+  return win;
+}
+
+function displayBounds(win) {
+  const d = screen.getAllDisplays().find((x) => x.id === win.displayId);
+  return d ? d.bounds : screen.getPrimaryDisplay().bounds;
+}
+
+// (Re)build the overlays when displays are added, removed or moved.
+// Only a real layout change rebuilds them, so a flight in progress is not cut off.
+let rebuildTimer = null;
+let layoutKey = '';
+function buildOverlays() {
+  const list = flightDisplays();
+  const key = JSON.stringify(list.map((d) => [d.id, d.bounds]));
+  if (key === layoutKey) return;
+  layoutKey = key;
+  overlays.forEach((w) => w.destroy());
+  overlays = list.map((d, i) => createOverlay(d, i, list.length));
+}
+function scheduleRebuild() {
+  clearTimeout(rebuildTimer);
+  rebuildTimer = setTimeout(buildOverlays, 1500); // wait until macOS/Windows settle the new layout
 }
 
 function openSantaWindow() {
@@ -98,8 +135,7 @@ function openSantaWindow() {
 function setMode(mode) {
   cfg.mode = mode;
   saveConfig();
-  if (overlay) overlay.webContents.send('np:mode', mode);
-  if (mode !== 'overlay' && overlay) overlay.hide();
+  overlays.forEach((w) => { w.webContents.send('np:mode', mode); if (mode !== 'overlay') w.hide(); });
   if (mode === 'window') openSantaWindow();
   buildMenu();
 }
@@ -107,7 +143,7 @@ function setMode(mode) {
 function setSound(on) {
   cfg.sound = on;
   saveConfig();
-  [overlay, santaWin].forEach((w) => w && w.webContents.send('np:sound', on));
+  [...overlays, santaWin].forEach((w) => w && w.webContents.send('np:sound', on));
 }
 
 function buildMenu() {
@@ -122,7 +158,7 @@ function buildMenu() {
     { label: 'Sound (bells and song)', type: 'checkbox', checked: cfg.sound, click: (item) => setSound(item.checked) },
     { label: 'Open Santa window', click: openSantaWindow },
     { label: 'Test Santa on my screen', click: () => {
-      if (cfg.mode === 'overlay') overlay.webContents.send('np:test');
+      if (cfg.mode === 'overlay') overlays.forEach((w) => w.webContents.send('np:test'));
       else { openSantaWindow(); setTimeout(() => santaWin && santaWin.webContents.send('np:test'), 800); }
     } },
     { type: 'separator' },
@@ -169,16 +205,25 @@ function removeSelf() {
 }
 
 ipcMain.handle('np:config', () => ({ room: cfg.room, name: cfg.name, desk: cfg.desk, mode: cfg.mode, sound: cfg.sound }));
-ipcMain.on('np:active', (_e, on) => {
-  if (!overlay) return;
+// Each overlay page shows and hides its own window.
+const overlayOf = (e) => overlays.find((w) => !w.isDestroyed() && w.webContents === e.sender);
+ipcMain.on('np:active', (e, on) => {
+  const win = overlayOf(e);
+  if (!win) return;
   if (on && cfg.mode === 'overlay') {
-    overlay.setBounds(screen.getPrimaryDisplay().bounds); // macOS may shift the window on create
-    overlay.showInactive();
-    overlay.setBounds(screen.getPrimaryDisplay().bounds);
-    const cb = makeStationary(overlay); // re-apply: showing the window can reset it
-    if (!app.isPackaged) console.log('overlay collectionBehavior', cb);
+    win.setBounds(displayBounds(win)); // macOS may shift the window on create
+    win.showInactive();
+    win.setBounds(displayBounds(win));
+    makeStationary(win); // re-apply: showing the window can reset it
+  } else {
+    win.setIgnoreMouseEvents(true, { forward: true });
+    win.hide();
   }
-  else overlay.hide();
+});
+// The page asks for clicks only while the pointer is over a gift with a message, or its card.
+ipcMain.on('np:clickable', (e, on) => {
+  const win = overlayOf(e);
+  if (win) win.setIgnoreMouseEvents(!on, { forward: true });
 });
 
 app.on('window-all-closed', (e) => e.preventDefault()); // keep running in the tray
@@ -202,6 +247,7 @@ app.whenReady().then(() => {
 
   tray = new Tray(trayIcon());
   buildMenu();
-  createOverlay();
+  buildOverlays();
+  ['display-added', 'display-removed', 'display-metrics-changed'].forEach((ev) => screen.on(ev, scheduleRebuild));
   if (cfg.mode === 'window') openSantaWindow();
 });

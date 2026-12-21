@@ -43,7 +43,11 @@
 
   <details><summary class="small">Hidden laptops</summary><ol class="list" id="hidden-list"></ol></details>
 
-  <p style="margin-top:24px"><b>3. Start the delivery.</b></p>
+  <p style="margin-top:24px"><b>3. Message inside the gifts</b> <span class="small">(optional)</span></p>
+  <textarea id="msg" rows="3" maxlength="300" placeholder="Thanks for a great year, team! Mince pies in the kitchen at 4 pm 🎄" style="width:100%;box-sizing:border-box"></textarea>
+  <p class="small">If you write a message, people can click their gift to read it. If you leave it empty, the gifts can't be opened. <span id="msgcount"></span></p>
+
+  <p style="margin-top:24px"><b>4. Start the delivery.</b></p>
   <div class="row">
     <label class="small">Seconds per desk <input id="slot" type="number" min="4" max="20" value="7" style="width:80px"></label>
     <label class="small">Start in <input id="lead" type="number" min="5" max="300" value="15" style="width:80px"> seconds</label>

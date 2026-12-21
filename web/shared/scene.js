@@ -15,6 +15,16 @@
     border-radius:10px;padding:8px 14px;font:600 18px/1.25 Georgia,'Times New Roman',serif;white-space:nowrap;
     box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transition:opacity .6s ease}
   .np-tag small{display:block;font:500 12px/1.3 system-ui,sans-serif;color:#2f5d3a;letter-spacing:.04em;text-transform:uppercase}
+  .np-tag .np-hint{margin-top:4px;color:#7a1f1f;text-transform:none;letter-spacing:0}
+  .np-click{pointer-events:auto;cursor:pointer}
+  .np-gift.np-click{animation:np-wiggle 1.2s ease-in-out infinite}
+  @keyframes np-wiggle{0%,80%,100%{filter:none}90%{filter:drop-shadow(0 0 10px #ffe9a8)}}
+  .np-card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,86vw);background:#fff8ec;color:#3a1a1a;
+    border:3px solid #c9a227;border-radius:16px;padding:22px 24px 18px;box-shadow:0 20px 60px rgba(0,0,0,.4);cursor:default;
+    font:500 18px/1.45 Georgia,'Times New Roman',serif}
+  .np-card small{display:block;font:600 12px/1.3 system-ui,sans-serif;color:#2f5d3a;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
+  .np-card p{margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .np-card button{font:600 14px system-ui,sans-serif;background:#7a1f1f;color:#fff;border:0;border-radius:8px;padding:7px 16px;cursor:pointer}
   `;
 
   const DEER = (x, y) => `<g transform="translate(${x} ${y})">
@@ -116,8 +126,9 @@
     }
 
     // ---- sleigh + gifts ----
-    let flight = null; // {el, t0, dur, gifted, name}
+    let flight = null; // {el, t0, dur, gifted, name, gift, msg}
     const gifts = [];
+    let card = null; // the open message card, if any
 
     let raf = 0;
     function busy() { return snowLevel > 0 || flakes.length > 0 || flight || gifts.length || sparkles.length; }
@@ -161,9 +172,9 @@
         if (g.y < g.floor) {
           g.vy += 0.35; g.y = Math.min(g.floor, g.y + g.vy); g.rot += g.spin;
           if (g.y >= g.floor) { g.rot = 0; g.tag.style.opacity = '1'; g.landed = now; if (window.NorthPoleSound) NorthPoleSound.gift(); }
-        } else if (now - g.landed > 6500) {
+        } else if (g.opened || now - g.landed > g.life) {
           g.el.remove(); g.tag.remove(); gifts.splice(i, 1); continue;
-        } else if (now - g.landed > 5800) {
+        } else if (now - g.landed > g.life - 700) {
           g.tag.style.opacity = '0'; g.el.style.opacity = '0'; g.el.style.transition = 'opacity .6s';
         }
         g.el.style.transform = `translate(${g.x - 32}px, ${g.y - 64}px) rotate(${g.rot}deg)`;
@@ -188,13 +199,13 @@
         sparkles.push({ x: x + w * 0.05 + Math.random() * 10, y: y + h * 0.72 + Math.random() * 8, vx: -0.6 - Math.random(), vy: Math.random() * 0.6 - 0.3,
           r: 2 + Math.random() * 2.5, life: 1, c: Math.random() < 0.6 ? '#ffe9a8' : '#ffffff' });
       }
-      if (!f.gifted && p > 0.42) {
+      if (f.gift && !f.gifted && p > 0.42) {
         f.gifted = true;
-        dropGift(x + w * 0.12, y + h * 0.4, f.name);
+        dropGift(x + w * 0.12, y + h * 0.4, f.name, f.msg);
       }
     }
 
-    function dropGift(x, y, name) {
+    function dropGift(x, y, name, msg) {
       const [c, r] = GIFT_COLORS[Math.floor(Math.random() * GIFT_COLORS.length)];
       const el = document.createElement('div');
       el.className = 'np-gift';
@@ -206,18 +217,53 @@
       tag.appendChild(small);
       tag.appendChild(document.createTextNode(name ? `Merry Christmas, ${name}!` : 'Merry Christmas!'));
       const floor = H - 24;
+      // A gift with a message can be clicked, and stays longer so people have time to click it.
+      // A gift without a message is only decoration and lets clicks pass through.
+      const g = { el, tag, x: 0, y, vy: -2, floor, rot: 0, spin: (Math.random() - 0.5) * 6, landed: 0, life: msg ? 30000 : 6500, opened: false };
+      if (msg) {
+        const hint = document.createElement('small');
+        hint.className = 'np-hint';
+        hint.textContent = '🎁 Click the gift to open it';
+        tag.appendChild(hint);
+        el.classList.add('np-click');
+        el.addEventListener('click', () => { if (g.landed) openCard(g, msg); });
+      }
       const landX = Math.max(190, Math.min(W - 190, x));
       tag.style.left = landX + 'px';
       tag.style.top = (floor - 64 - 70) + 'px';
       layer.appendChild(el); layer.appendChild(tag);
-      gifts.push({ el, tag, x: landX, y, vy: -2, floor, rot: 0, spin: (Math.random() - 0.5) * 6, landed: 0 });
+      g.x = landX;
+      gifts.push(g);
+    }
+
+    function closeCard() { if (card) { card.remove(); card = null; } }
+
+    function openCard(g, msg) {
+      g.opened = true;
+      closeCard();
+      card = document.createElement('div');
+      card.className = 'np-card np-click';
+      const small = document.createElement('small');
+      small.textContent = 'A message from the North Pole';
+      const p = document.createElement('p');
+      p.textContent = msg; // plain text only
+      const btn = document.createElement('button');
+      btn.textContent = 'Close';
+      btn.addEventListener('click', closeCard);
+      card.append(small, p, btn);
+      layer.appendChild(card);
+      const mine = card;
+      setTimeout(() => { if (card === mine) closeCard(); }, 60000);
+      if (window.NorthPoleSound) NorthPoleSound.gift();
+      kick();
     }
 
     return {
       setSnow(level) { snowLevel = Math.max(0, Math.min(1, level)); kick(); },
       // Fly across once, taking `dur` ms, and drop a gift for `name`.
       // `startAt` (epoch ms) keeps the flight on the shared clock even if the timer fired late.
-      fly(name, dur, line, startAt) {
+      // opts.gift: drop a gift on this flight. opts.msg: the message inside the gift.
+      fly(name, dur, line, startAt, opts = {}) {
         if (flight) flight.el.remove();
         const el = document.createElement('div');
         el.className = 'np-sleigh';
@@ -225,38 +271,54 @@
         el.style.transform = 'translate(-9999px,0)';
         layer.appendChild(el);
         const late = startAt ? Math.max(0, Date.now() - startAt) : 0;
-        flight = { el, t0: performance.now() - late, dur, gifted: false, name };
+        flight = { el, t0: performance.now() - late, dur, gifted: false, name, gift: opts.gift !== false, msg: opts.msg || '' };
         if (window.NorthPoleSound) NorthPoleSound.flight(dur, line || 0);
         kick();
       },
       isBusy: () => !!busy(),
+      // True while a gift with a message is waiting to be clicked, or its card is open.
+      isHolding: () => !!card || gifts.some((g) => g.life > 6500),
     };
   }
 
   // Turn a run message into this screen's timeline.
-  // order: [{desk,name}], start: epoch ms, slot: ms per desk.
+  // run: {start: epoch ms, slot: ms per screen, order: [{desk, name, screens}], msg}.
+  // A laptop with two side-by-side displays gets two slots in a row, one per display.
+  // opts.screen: which of this laptop's displays this page is on (0 = leftmost).
   function schedule(scene, run, myDesk, opts) {
     const timers = [];
+    let live = true;
     const at = (ms, fn) => { const d = ms - Date.now(); if (d > -2000) timers.push(setTimeout(fn, Math.max(0, d))); };
-    const end = run.start + run.order.length * run.slot;
+    const screensOf = (o) => o.screens || 1;
+    const total = run.order.reduce((n, o) => n + screensOf(o), 0);
+    const end = run.start + total * run.slot;
     const idx = run.order.findIndex((o) => o.desk === myDesk);
+    const scr = opts.screen || 0;
     const tail = 9000; // time for the last gift tag to fade
     at(run.start - 1500, () => { scene.setSnow(0.35); opts.onActive && opts.onActive(true); });
-    if (idx >= 0) {
-      const mine = run.start + idx * run.slot;
+    if (idx >= 0 && scr < screensOf(run.order[idx])) {
+      const seg = run.order.slice(0, idx).reduce((n, o) => n + screensOf(o), 0) + scr; // this screen's place in the route
+      const mine = run.start + seg * run.slot;
       at(mine - 2500, () => scene.setSnow(1));
       // The reindeer's nose enters on the left at `mine` and reaches the right edge exactly one
-      // slot later, when it enters the next desk's screen. So Santa looks like one sleigh
-      // crossing from laptop to laptop. The flight lasts a bit longer than a slot so the
-      // sleigh's tail can leave this screen while the nose is already on the next one.
+      // slot later, when it enters the next screen. So Santa looks like one sleigh crossing
+      // from screen to screen. The flight lasts a bit longer than a slot so the sleigh's
+      // tail can leave this screen while the nose is already on the next one.
       const W = window.innerWidth, w = Math.min(W * 0.46, 520); // matches .np-sleigh width
       const dur = run.slot * (W + w) / W;
-      at(mine, () => scene.fly(run.order[idx].name, dur, idx, mine)); // each desk sings the next line
+      // Each screen sings the next line of the song. The gift drops on the laptop's first screen.
+      at(mine, () => scene.fly(run.order[idx].name, dur, seg, mine, { gift: scr === 0, msg: run.msg }));
       at(mine + run.slot + 2500, () => scene.setSnow(0.35));
     }
     at(end, () => scene.setSnow(0));
-    at(end + tail, () => opts.onActive && opts.onActive(false));
-    return () => timers.forEach(clearTimeout);
+    // Stay visible while a gift with a message waits to be clicked or its card is open.
+    const finish = () => {
+      if (!live) return;
+      if (scene.isHolding()) { timers.push(setTimeout(finish, 1000)); return; }
+      opts.onActive && opts.onActive(false);
+    };
+    at(end + tail, finish);
+    return () => { live = false; timers.forEach(clearTimeout); };
   }
 
   window.NorthPoleScene = { create, schedule };

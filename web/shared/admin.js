@@ -43,7 +43,8 @@
     const n = document.createElement('span'); n.className = 'n'; n.textContent = isHidden ? '' : i + 1;
     const dot = document.createElement('span'); dot.className = 'dot' + (Date.now() - d.seen < 45000 ? ' on' : '');
     const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = d.name;
-    const kind = document.createElement('span'); kind.className = 'kind'; kind.textContent = d.kind === 'app' ? 'app' : 'browser tab';
+    const kind = document.createElement('span'); kind.className = 'kind';
+    kind.textContent = (d.kind === 'app' ? 'app' : 'browser tab') + ((d.screens || 1) > 1 ? ` · ${d.screens} screens` : '');
     li.append(n, dot, nm, kind);
     const btn = (label, fn) => { const b = document.createElement('button'); b.className = 'ghost'; b.textContent = label; b.onclick = fn; li.append(b); };
     if (isHidden) {
@@ -76,9 +77,18 @@
     const online = order.filter((d) => Date.now() - desks[d].seen < 45000).length;
     $('count').textContent = `${online} of ${order.length} online now.`;
     const slot = +$('slot').value || 7;
-    const secs = order.length * slot;
+    const secs = screenCount(order) * slot;
     $('eta').textContent = order.length ? `The full route takes about ${Math.floor(secs / 60)} min ${secs % 60} s.` : 'No laptops yet. Share the link above.';
   }
+  // Each display gets its own slot, so a laptop with two displays takes two slots.
+  function screenCount(list) { return list.reduce((n, d) => n + ((desks[d] && desks[d].screens) || 1), 0); }
+
+  // The gift message is kept in this browser so it survives a reload.
+  $('msg').value = localStorage.getItem('np-msg') || '';
+  const msgCount = () => ($('msgcount').textContent = `${$('msg').value.length}/${N.MAX_MSG}`);
+  $('msg').oninput = () => { localStorage.setItem('np-msg', $('msg').value); msgCount(); };
+  msgCount();
+
   render();
   setInterval(render, 5000);
   $('slot').oninput = render;
@@ -90,7 +100,7 @@
     onMessage: (m) => {
       if (m.t !== 'hello') return;
       const known = desks[m.desk];
-      desks[m.desk] = { name: m.name, kind: m.kind, seen: Date.now() };
+      desks[m.desk] = { name: m.name, kind: m.kind, screens: m.screens, seen: Date.now() };
       if (!known && !order.includes(m.desk) && !hidden.includes(m.desk)) order.push(m.desk);
       save();
       if (!dragging) render();
@@ -100,7 +110,8 @@
   function sendRun(deskList, leadMs) {
     if (!net) return alert('Not connected yet. Wait a few seconds.');
     const slot = Math.round((+$('slot').value || 7) * 1000);
-    const run = { t: 'run', id: N.msgId(), start: Date.now() + leadMs, slot, order: deskList.map((d) => ({ desk: d, name: desks[d].name })) };
+    const order = deskList.map((d) => ({ desk: d, name: desks[d].name, screens: desks[d].screens || 1 }));
+    const run = { t: 'run', id: N.msgId(), start: Date.now() + leadMs, slot, order, msg: N.cleanMsg($('msg').value) };
     // QoS 0 on public brokers: send a few times, receivers ignore duplicates.
     [0, 700, 1500].forEach((ms) => setTimeout(() => net.send(run), ms));
     return run;
@@ -112,7 +123,7 @@
     sendRun(order, lead);
     $('start').disabled = true;
     $('start').textContent = 'Santa is on his way…';
-    setTimeout(() => { $('start').disabled = false; $('start').textContent = 'Start Santa 🎅'; }, lead + order.length * (+$('slot').value || 7) * 1000);
+    setTimeout(() => { $('start').disabled = false; $('start').textContent = 'Start Santa 🎅'; }, lead + screenCount(order) * (+$('slot').value || 7) * 1000);
   };
 
   let scene;
@@ -120,6 +131,6 @@
     NorthPoleSound.unlock();
     scene = scene || NorthPoleScene.create();
     const slot = Math.round((+$('slot').value || 7) * 1000);
-    NorthPoleScene.schedule(scene, { start: Date.now() + 1500, slot, order: [{ desk: 'preview', name: 'Preview' }] }, 'preview', {});
+    NorthPoleScene.schedule(scene, { start: Date.now() + 1500, slot, order: [{ desk: 'preview', name: 'Preview' }], msg: N.cleanMsg($('msg').value) }, 'preview', {});
   };
 })();
