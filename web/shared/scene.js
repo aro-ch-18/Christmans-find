@@ -216,14 +216,16 @@
     return {
       setSnow(level) { snowLevel = Math.max(0, Math.min(1, level)); kick(); },
       // Fly across once, taking `dur` ms, and drop a gift for `name`.
-      fly(name, dur, line) {
+      // `startAt` (epoch ms) keeps the flight on the shared clock even if the timer fired late.
+      fly(name, dur, line, startAt) {
         if (flight) flight.el.remove();
         const el = document.createElement('div');
         el.className = 'np-sleigh';
         el.innerHTML = SLEIGH_SVG; // static art only
         el.style.transform = 'translate(-9999px,0)';
         layer.appendChild(el);
-        flight = { el, t0: performance.now(), dur, gifted: false, name };
+        const late = startAt ? Math.max(0, Date.now() - startAt) : 0;
+        flight = { el, t0: performance.now() - late, dur, gifted: false, name };
         if (window.NorthPoleSound) NorthPoleSound.flight(dur, line || 0);
         kick();
       },
@@ -243,7 +245,13 @@
     if (idx >= 0) {
       const mine = run.start + idx * run.slot;
       at(mine - 2500, () => scene.setSnow(1));
-      at(mine, () => scene.fly(run.order[idx].name, run.slot * 0.97, idx)); // each desk sings the next line
+      // The reindeer's nose enters on the left at `mine` and reaches the right edge exactly one
+      // slot later, when it enters the next desk's screen. So Santa looks like one sleigh
+      // crossing from laptop to laptop. The flight lasts a bit longer than a slot so the
+      // sleigh's tail can leave this screen while the nose is already on the next one.
+      const W = window.innerWidth, w = Math.min(W * 0.46, 520); // matches .np-sleigh width
+      const dur = run.slot * (W + w) / W;
+      at(mine, () => scene.fly(run.order[idx].name, dur, idx, mine)); // each desk sings the next line
       at(mine + run.slot + 2500, () => scene.setSnow(0.35));
     }
     at(end, () => scene.setSnow(0));

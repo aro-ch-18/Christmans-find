@@ -15,6 +15,12 @@ const ROOM_RE = /^[A-Za-z0-9_-]{43}$/;
 
 if (!app.requestSingleInstanceLock()) app.exit(0);
 
+// Keep drawing while macOS switches desktops. During the swipe macOS briefly reports the
+// window as hidden, and Chromium then pauses the animation until the swipe ends.
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-features', 'MacWebContentsOcclusion');
+
 let cfg = null;
 let tray = null;
 let overlay = null;
