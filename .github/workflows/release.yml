@@ -1,0 +1,46 @@
+# Builds the Mac and Windows apps on GitHub's machines and publishes them as a release.
+# Start it by pushing a tag:  git tag v1.0.0 && git push origin v1.0.0
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run dist:mac
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: 'app/dist/NorthPole-mac-*.zip' }
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: app, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run dist:win
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path dist/win-unpacked -DestinationPath dist/NorthPole-win.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: win, path: app/dist/NorthPole-win.zip }
+  release:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: cd out && sha256sum NorthPole-*.zip > SHA256SUMS && cat SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/NorthPole-*.zip
+            out/SHA256SUMS

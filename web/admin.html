@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>North Pole control</title>
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src wss://broker.hivemq.com:8884 wss://broker.emqx.io:8084; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="shared/page.css">
+<style>
+  .list{list-style:none;padding:0;margin:12px 0;display:grid;gap:6px}
+  .list li{display:flex;align-items:center;gap:10px;background:#0a1424;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 10px;cursor:grab}
+  .list li.drag{opacity:.4}
+  .list .n{width:28px;text-align:right;color:var(--gold);font-weight:700}
+  .list .nm{flex:1}
+  .dot{width:9px;height:9px;border-radius:50%;background:#556}
+  .dot.on{background:#4cd07d;box-shadow:0 0 8px #4cd07d}
+  .list button{padding:4px 9px;font-size:12px}
+  .kind{font-size:11px;color:var(--muted);border:1px solid rgba(255,255,255,.15);border-radius:6px;padding:1px 6px}
+  #hidden-list li{opacity:.6}
+</style>
+</head>
+<body>
+<main class="card wide" id="setup" hidden>
+  <p class="eyebrow">North Pole control</p>
+  <h1>Create your office room</h1>
+  <p class="lead">This makes a secret room key. Everything Santa sends is encrypted with it. Only people with your office link can join.</p>
+  <button class="gold" id="create">Create room</button>
+  <p class="small">Already made one on another computer? Paste the office link:</p>
+  <form class="row" id="importform"><input id="importlink" placeholder="https://…/#k=…"><button class="ghost">Use this room</button></form>
+</main>
+
+<main class="card wide" id="panel" hidden>
+  <p class="eyebrow">North Pole control · <span id="net">connecting…</span></p>
+  <h1>Santa's route</h1>
+
+  <p><b>1. Share this office link</b> (Slack, email, or a QR code on each desk):</p>
+  <div class="cmd"><code id="link"></code><button id="copylink">Copy</button></div>
+  <p class="small">Keep it inside the office. Anyone with the link can join and see the names.</p>
+
+  <p style="margin-top:24px"><b>2. Put the desks in walking order.</b> Drag rows. New laptops appear at the bottom. <span class="small" id="count"></span></p>
+  <ol class="list" id="order"></ol>
+
+  <details><summary class="small">Hidden laptops</summary><ol class="list" id="hidden-list"></ol></details>
+
+  <p style="margin-top:24px"><b>3. Start the delivery.</b></p>
+  <div class="row">
+    <label class="small">Seconds per desk <input id="slot" type="number" min="4" max="20" value="7" style="width:80px"></label>
+    <label class="small">Start in <input id="lead" type="number" min="5" max="300" value="15" style="width:80px"> seconds</label>
+    <button class="gold" id="start">Start Santa 🎅</button>
+    <button class="ghost" id="preview">Preview here</button>
+  </div>
+  <p class="small" id="eta"></p>
+  <hr>
+  <button class="ghost" id="forget">Forget this room on this browser</button>
+</main>
+
+<script src="shared/vendor/mqtt.min.js"></script>
+<script src="shared/net.js"></script>
+<script src="shared/sound.js"></script>
+<script src="shared/scene.js"></script>
+<script src="shared/admin.js"></script>
+</body>
+</html>

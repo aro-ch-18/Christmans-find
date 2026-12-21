@@ -1,0 +1,60 @@
+{
+  "name": "northpole",
+  "version": "1.0.0",
+  "description": "Santa flies across the office laptops",
+  "main": "main.js",
+  "scripts": {
+    "sync": "node scripts/sync.js",
+    "start": "npm run sync && electron .",
+    "dist:mac": "npm run sync && sh scripts/build-mac.sh",
+    "dist:win": "npm run sync && electron-builder --win dir --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "mqtt": "^5.18.0"
+  },
+  "productName": "NorthPole",
+  "private": true,
+  "build": {
+    "appId": "fun.christmas.northpole",
+    "productName": "NorthPole",
+    "files": [
+      "main.js",
+      "preload.js",
+      "mac-stationary.js",
+      "package.json",
+      "renderer/**",
+      "build/tray*.png",
+      "!node_modules/koffi/{src,doc,vendor,lib}/**",
+      "!node_modules/koffi/build/koffi/!(${platform}_${arch})/**"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "mac": {
+      "identity": null,
+      "target": "dir",
+      "category": "public.app-category.entertainment",
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    },
+    "win": {
+      "target": "dir",
+      "signAndEditExecutable": false
+    },
+    "electronLanguages": [
+      "en",
+      "en-GB",
+      "en-US"
+    ],
+    "compression": "maximum",
+    "asarUnpack": [
+      "node_modules/koffi/build/**"
+    ]
+  },
+  "dependencies": {
+    "koffi": "^2.16.4"
+  }
+}

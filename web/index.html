@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Santa is coming to the office</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src wss://broker.hivemq.com:8884 wss://broker.emqx.io:8084; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="shared/page.css">
+</head>
+<body>
+<main class="card" id="nokey" hidden>
+  <h1>Santa is coming to the office</h1>
+  <p>This page needs your office link. Ask the organizer for it.</p>
+</main>
+
+<main class="card" id="join" hidden>
+  <p class="eyebrow">North Pole · Office delivery</p>
+  <h1>Santa is coming to the office</h1>
+  <p class="lead">Santa and his reindeer will fly across every laptop, desk by desk, and drop a gift on yours. Snow falls while he passes. Your work is never blocked: clicks go straight through.</p>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" data-os="mac">Mac</button>
+    <button role="tab" data-os="win">Windows</button>
+  </div>
+
+  <ol class="steps" data-for="mac">
+    <li>Open <b>Terminal</b> (press <kbd>⌘ Space</kbd>, type <i>Terminal</i>, press Enter).</li>
+    <li>Paste this and press Enter:</li>
+  </ol>
+  <ol class="steps" data-for="win">
+    <li>Open <b>PowerShell</b> (press the <kbd>Windows</kbd> key, type <i>PowerShell</i>, press Enter).</li>
+    <li>Paste this and press Enter:</li>
+  </ol>
+  <div class="cmd"><code id="cmd"></code><button id="copy">Copy</button></div>
+  <p class="small">It asks your name, installs into your own user folder (no admin password) and runs from the menu bar / tray. It removes itself after December 26. <a href="install.sh" id="readme">Read the script</a> before you run it.</p>
+
+  <hr>
+  <h2>Don't want to install?</h2>
+  <p>Keep Santa in this browser tab instead. He will only appear inside the tab.</p>
+  <form id="tabform" class="row">
+    <input id="name" maxlength="40" placeholder="Your name" autocomplete="name" required>
+    <button type="submit">Keep Santa in this tab</button>
+  </form>
+</main>
+
+<main class="card" id="tabmode" hidden>
+  <p class="eyebrow">Joined in this tab</p>
+  <h1>Hi <span id="who"></span>. Keep this tab open.</h1>
+  <p>Santa will fly through here when it is your desk's turn. <span id="status" class="small"></span></p>
+  <button class="ghost" id="soundbtn">🔔 Sound on</button>
+</main>
+
+<script src="shared/vendor/mqtt.min.js"></script>
+<script src="shared/net.js"></script>
+<script src="shared/sound.js"></script>
+<script src="shared/scene.js"></script>
+<script src="shared/join.js"></script>
+</body>
+</html>

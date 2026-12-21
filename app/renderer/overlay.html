@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src wss://broker.hivemq.com:8884 wss://broker.emqx.io:8084">
+<title>North Pole</title>
+<style>
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+  body.win{background:radial-gradient(900px 500px at 70% -10%,#24406e 0,transparent 60%),linear-gradient(#0d1b2e,#16294a);
+    color:#f6f1e7;font:15px system-ui,sans-serif}
+  .hint{position:fixed;left:24px;bottom:20px;color:#b9c2d3;display:none}
+  body.win .hint{display:block}
+</style>
+</head>
+<body>
+<p class="hint" id="hint">Santa will fly through this window when it is your turn.</p>
+<script src="shared/vendor/mqtt.min.js"></script>
+<script src="shared/net.js"></script>
+<script src="shared/sound.js"></script>
+<script src="shared/scene.js"></script>
+<script src="overlay.js"></script>
+</body>
+</html>
